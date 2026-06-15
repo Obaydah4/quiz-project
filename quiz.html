@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quiz Page</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="box">
+  <h1>Quiz Page</h1>
+
+  <h3 id="questionText">Loading...</h3>
+
+  <input type="text" id="userAnswer" placeholder="Write your answer">
+
+  <button id="checkBtn">Check Answer</button>
+
+  <br><br>
+  <a href="home.html">Back Home</a>
+</div>
+
+<script type="module">
+import { db, auth } from "./firebase.js";
+import { collection, getDocs, addDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+let correctAnswer = "";
+let currentUser = null;
+
+onAuthStateChanged(auth, (user) => {
+  if (!user) {
+    window.location.href = "index.html";
+    return;
+  }
+
+  currentUser = user;
+  loadQuestion();
+});
+
+async function loadQuestion() {
+  const querySnapshot = await getDocs(collection(db, "questions"));
+  const questions = [];
+
+  querySnapshot.forEach((doc) => {
+    questions.push(doc.data());
+  });
+
+  if (questions.length === 0) {
+    document.getElementById("questionText").innerText = "No questions yet";
+    document.getElementById("checkBtn").disabled = true;
+    return;
+  }
+
+  const randomIndex = Math.floor(Math.random() * questions.length);
+
+  document.getElementById("questionText").innerText = questions[randomIndex].question;
+  correctAnswer = questions[randomIndex].answer;
+}
+
+document.getElementById("checkBtn").addEventListener("click", async () => {
+  const userAnswer = document.getElementById("userAnswer").value.trim();
+
+  if (userAnswer === "") {
+    alert("Write your answer");
+    return;
+  }
+
+  let score = 0;
+
+  if (userAnswer.toLowerCase() === correctAnswer.toLowerCase()) {
+    score = 100;
+    alert("Correct Answer");
+  } else {
+    alert("Wrong Answer");
+  }
+
+  await addDoc(collection(db, "results"), {
+    userId: currentUser.uid,
+    email: currentUser.email,
+    answer: userAnswer,
+    correctAnswer: correctAnswer,
+    score: score,
+    createdAt: new Date()
+  });
+
+  localStorage.setItem("score", score);
+  window.location.href = "results.html";
+});
+</script>
+
+</body>
+</html>
